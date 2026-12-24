@@ -1,0 +1,13 @@
+ASAYTECH Sales Intelligence
+Independent implementation and documentation, 2026 ASAYTECH / Asay60.
+
+Conceptual inspiration: AI Sales Intelligence Agent Team, part of
+Awesome LLM Apps by Shubham Saboo and contributors (Apache-2.0).
+Upstream repository: https://github.com/Shubhamsaboo/awesome-llm-apps
+Upstream commit: 4e7cb56c5d241f000c744a4cbb7246666c8b5f09
+Upstream path:
+advanced_ai_agents/multi_agent_apps/agent_teams/ai_sales_intelligence_agent_team
+Source reviewed: README.md, agent.py, tools.py, requirements.txt.
+
+This is a separate evidence-driven implementation, not a fork with
+upstream code or authorship relabeled. No upstream endorsement implied.

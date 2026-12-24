@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "as_of": "2026-12-24",
+  "max_age_days": 180,
+  "product": "Fictional Quote Desk",
+  "competitor": "Fictional Deal Suite",
+  "criteria": [
+    {
+      "id": "need",
+      "label": "Documented quote follow-up need",
+      "weight": 60,
+      "required": true
+    },
+    {
+      "id": "team",
+      "label": "Suitable business team size",
+      "weight": 40,
+      "required": false
+    }
+  ],
+  "features": [
+    {
+      "id": "integration",
+      "label": "CSV export",
+      "ours": {
+        "status": "yes",
+        "sources": [
+          "s4"
+        ]
+      },
+      "theirs": {
+        "status": "no",
+        "sources": [
+          "s5"
+        ]
+      }
+    },
+    {
+      "id": "support",
+      "label": "Phone support",
+      "ours": {
+        "status": "no",
+        "sources": [
+          "s4"
+        ]
+      },
+      "theirs": {
+        "status": "yes",
+        "sources": [
+          "s5"
+        ]
+      }
+    },
+    {
+      "id": "audit",
+      "label": "Audit log",
+      "ours": {
+        "status": "yes",
+        "sources": [
+          "s4"
+        ]
+      },
+      "theirs": {
+        "status": "unknown",
+        "sources": []
+      }
+    }
+  ],
+  "sources": [
+    {
+      "id": "s1",
+      "label": "Fictional company needs note",
+      "locator": "https://atlas.example/demo-needs",
+      "observed_on": "2026-12-01",
+      "excerpt": "Atlas demonstration scenario has a suitable team and documents lost quote follow-up."
+    },
+    {
+      "id": "s2",
+      "label": "Fictional size note",
+      "locator": "https://birch.example/demo-team",
+      "observed_on": "2026-12-02",
+      "excerpt": "Birch demonstration scenario has a suitable business team."
+    },
+    {
+      "id": "s3",
+      "label": "Fictional scope note",
+      "locator": "https://cedar.example/demo-scope",
+      "observed_on": "2026-12-03",
+      "excerpt": "Cedar demonstration scenario explicitly has no quote follow-up need."
+    },
+    {
+      "id": "s4",
+      "label": "Fictional product capability sheet",
+      "locator": "https://quote-desk.example/spec",
+      "observed_on": "2026-12-05",
+      "excerpt": "CSV export and audit log supported; no phone support."
+    },
+    {
+      "id": "s5",
+      "label": "Fictional competitor capability sheet",
+      "locator": "https://deal-suite.example/spec",
+      "observed_on": "2026-12-06",
+      "excerpt": "Phone support available; CSV export not available."
+    }
+  ],
+  "leads": [
+    {
+      "id": "l1",
+      "name": "Atlas Demo Ltd",
+      "claims": [
+        {
+          "criterion": "need",
+          "status": "yes",
+          "sources": [
+            "s1"
+          ]
+        },
+        {
+          "criterion": "team",
+          "status": "yes",
+          "sources": [
+            "s1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "l2",
+      "name": "Birch Demo Ltd",
+      "claims": [
+        {
+          "criterion": "team",
+          "status": "yes",
+          "sources": [
+            "s2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "l3",
+      "name": "Cedar Demo Ltd",
+      "claims": [
+        {
+          "criterion": "need",
+          "status": "no",
+          "sources": [
+            "s3"
+          ]
+        }
+      ]
+    }
+  ]
+}
