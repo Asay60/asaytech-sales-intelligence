@@ -2,14 +2,19 @@
 
 B2B müşteri adaylarını kanıta dayalı önceliklendirmek ve rakip karşılaştırma kartı hazırlamak için internetsiz çalışan Python aracı ve isteğe bağlı asistan talimatı. Kullanıcı, ölçütleri ve kaynakların tarihli alıntılarını sağlar. Gizli müşteri verisi kullanmadan demo çalıştırılabilir.
 
-**v0.1.0 | Python 3.11+ | ek kütüphane, API anahtarı veya ücret yok**
+**v0.2.0 | Python 3.11+ | ek kütüphane, API anahtarı veya ücret yok**
 
 ```powershell
 python -X utf8 -m unittest discover -s tests -v
+python -X utf8 salesintel.py demo --out demo
 python -X utf8 salesintel.py analyze --input examples/synthetic.json --out demo-tr --lang tr
 ```
 
-`demo-tr/battlecard.html` dosyasını tarayıcıda aç. `report.json` kanıtları, puanları, sıralamayı ve iç sonraki adım önerilerini saklar. Var olan çıktı klasörünün üzerine yazılmaz.
+İki dil için yalnızca `demo` komutunu çalıştır. `demo/tr/battlecard.html` veya `demo/en/battlecard.html` dosyasını çevrimdışı aç. Köşeli parantez içindeki kimlikler kaynaklara gider. `analyze` tek dilde çıktı üretir. Her çalıştırmada yeni bir klasör seç.
+
+- `leads.csv` sıralamayı, uyumu, kapsamı ve ölçüt durumlarını gösterir. `lead_id` değeri `report.json` içindeki `leads[].id` ile eşleşir. Boşlukla ayrılan `source_ids` eski kanıtları da içerir. Güncel ve eski kanıtları ölçüt bazında JSON üzerinden kontrol et.
+- `actions.csv` her aday için bir iç işlem taslağı içerir. İşlem kimliği aday ve adım kodundan oluşur. Bekletme kararı eksik ölçütleri araştırmaktan önce gelir. Her dış işlem için insan onayı gerekir.
+- JSON ve CSV iki dilde de aynıdır. Etiket ve alıntılar özgün dilinde kalır. UTF-8 CSV alanlarını metin olarak içe aktar. Denetim karakterleri boşluğa dönüşür, formül benzeri değerlerin başına tek tırnak eklenir. JSON özgün metni korur.
 
 ## Nasıl çalışır?
 

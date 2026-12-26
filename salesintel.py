@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 import argparse
+import csv
 from datetime import date
 import hashlib
 import html
 import json
 from pathlib import Path
 import re
+import shutil
 import sys
+import unicodedata
 
 
 def obj(value, fields, where):
@@ -209,7 +212,7 @@ def render_html(report, lang="en"):
         return f'{esc(d[state["status"]])} {citation(state)}'
     head = f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
-<style>body{{font:16px/1.55 system-ui,sans-serif;background:#081b23;color:#e3f4f4;max-width:1080px;margin:auto;padding:24px}}h1,h2{{color:#65ded0}}section{{background:#102b35;padding:22px;margin:18px 0;border-radius:12px}}table{{border-collapse:collapse;width:100%}}td,th{{text-align:left;padding:8px;border-bottom:1px solid #3b5962;vertical-align:top}}a{{color:#81e4fb}}small{{color:#b4cad0}}.warning{{color:#ffe7a1;border:1px solid #a87c2b;padding:10px}}code{{overflow-wrap:anywhere}}@media print{{body,section{{background:white;color:black}}h1,h2,a{{color:#174349}}}}</style></head><body>
+<style>body{{font:16px/1.55 system-ui,sans-serif;background:#081b23;color:#e3f4f4;max-width:1080px;margin:auto;padding:24px}}h1,h2{{color:#65ded0}}section{{background:#102b35;padding:22px;margin:18px 0;border-radius:12px}}table{{border-collapse:collapse;width:100%}}td,th{{text-align:left;padding:8px;border-bottom:1px solid #3b5962;vertical-align:top}}a{{color:#81e4fb}}small{{color:#b4cad0}}.warning{{color:#ffe7a1;border:1px solid #a87c2b;padding:10px}}code{{overflow-wrap:anywhere}}@media(max-width:600px){{th,td{{overflow-wrap:anywhere;padding:4px}}}}@media print{{body,section{{background:white;color:black}}h1,h2,a,.warning,small{{color:#174349}}}}</style></head><body>
 <header><h1>{title}</h1><p>{esc(report["as_of"])} • {esc(report["product"])} / {esc(report["competitor"])}</p><p class="warning">{warning}</p></header>"""
     parts = [head, f'<section><h2>{local("Kuruluş öncelikleri","Organization priorities")}</h2><p>{local("Puanlar olasılık değil, kanıtlanmış ölçüt ağırlıklarıdır; bilinmeyenler sıfır puan ve sıfır kapsam alır.","Points are not probabilities. They are evidenced criterion weights; unknowns receive zero fit and zero coverage.")}</p>']
     parts.append(f'<table><thead><tr><th>{local("Kuruluş","Organization")}</th><th>{local("Uyum / kapsam","Fit / coverage")}</th><th>{local("Durum ve iç sonraki adım","Status and internal next step")}</th></tr></thead><tbody>')
@@ -246,6 +249,40 @@ def render_html(report, lang="en"):
     return "\n".join(parts)
 
 
+def csv_cell(value):
+    # Keep one physical line per record, including for invisible format controls.
+    cleaned = "".join(" " if unicodedata.category(ch) in {"Cc", "Cf", "Zl", "Zp"} else ch
+                      for ch in str(value))
+    if unicodedata.normalize("NFKC", cleaned).lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + cleaned
+    return cleaned
+
+
+def write_exports(report, directory):
+    fields = ["rank", "lead_id", "organization", "fit_points", "coverage_points",
+              "status", "reason", "source_ids", "next_step", "approval_required", "external_action"]
+    with (directory / "leads.csv").open("x", encoding="utf-8", newline="") as leads, \
+         (directory / "actions.csv").open("x", encoding="utf-8", newline="") as actions:
+        overview = csv.writer(leads, quoting=csv.QUOTE_ALL)
+        queue = csv.writer(actions, quoting=csv.QUOTE_ALL)
+        overview.writerow(fields)
+        queue.writerow(["action_id", "research_gaps", *fields])
+        for rank, lead in enumerate(report["leads"], 1):
+            action = lead["next_action"]
+            reasons = []
+            refs = set()
+            for key, state in lead["criteria"].items():
+                required = " (required)" if report["criteria"][key]["required"] else ""
+                reasons.append(f"{key}{required}: {state['status']}")
+                refs.update(state["evidence"])
+            row = [rank, lead["id"], lead["name"], lead["fit_points"], lead["coverage_points"],
+                   lead["priority"], "; ".join(reasons), " ".join(sorted(refs)), action["kind"],
+                   str(action["approval_required"]).lower(), action["external_action"]]
+            overview.writerow(map(csv_cell, row))
+            action_id = f"{lead['id']}:{action['kind']}"
+            queue.writerow(map(csv_cell, [action_id, " ".join(lead["research_gaps"]), *row]))
+
+
 def unique_object(pairs):
     result = {}
     for key, value in pairs:
@@ -255,24 +292,45 @@ def unique_object(pairs):
     return result
 
 
+def write_bundle(report, directory, lang):
+    (directory / "report.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (directory / "battlecard.html").write_text(render_html(report, lang) + "\n", encoding="utf-8")
+    write_exports(report, directory)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Evidence-first offline B2B sales intelligence")
     sub = parser.add_subparsers(dest="command", required=True)
-    analyze_parser = sub.add_parser("analyze", help="Generate a local JSON report and HTML battle card")
+    demo_parser = sub.add_parser("demo", help="Generate English and Turkish synthetic reports")
+    demo_parser.add_argument("--out", required=True, type=Path)
+    analyze_parser = sub.add_parser("analyze", help="Generate a local JSON, HTML and CSV bundle")
     analyze_parser.add_argument("--input", required=True, type=Path)
     analyze_parser.add_argument("--out", required=True, type=Path)
     analyze_parser.add_argument("--lang", choices=("en","tr"), default="en")
     args = parser.parse_args(argv)
+    demo = args.command == "demo"
+    source = Path(__file__).resolve().parent / "examples" / "synthetic.json" if demo else args.input
     try:
-        if args.input.stat().st_size > 4_000_000:
+        if source.stat().st_size > 4_000_000:
             raise ValueError("Input file exceeds 4 MB")
-        data = json.loads(args.input.read_text(encoding="utf-8-sig"),
+        data = json.loads(source.read_text(encoding="utf-8-sig"),
                           object_pairs_hook=unique_object, parse_constant=lambda x: (_ for _ in ()).throw(ValueError("Non-finite number")))
         result = analyze(data)
-        rendered = render_html(result, args.lang)
+        if demo and not result["synthetic"]:
+            raise ValueError("Demo requires a synthetic fixture")
         args.out.mkdir(parents=True, exist_ok=False)
-        (args.out / "report.json").write_text(json.dumps(result, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
-        (args.out / "battlecard.html").write_text(rendered+"\n", encoding="utf-8")
+        try:
+            if demo:
+                for lang in ("tr", "en"):
+                    directory = args.out / lang
+                    directory.mkdir()
+                    write_bundle(result, directory, lang)
+            else:
+                write_bundle(result, args.out, args.lang)
+        except Exception:
+            shutil.rmtree(args.out)
+            raise
         print(f"Generated local report for {len(result['leads'])} organizations; no external action.")
         return 0
     except (ValueError, TypeError, OSError) as exc:
